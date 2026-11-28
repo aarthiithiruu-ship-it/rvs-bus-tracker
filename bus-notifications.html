@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bus Notifications | BusTrack</title>
+<style>
+  :root{--bg:#eef2f7;--card:#fff;--ink:#0f2233;--muted:#667085;--line:#e3e8ef;
+        --arrival:#0e7f8a;--departure:#2456a6;--delay:#b8530a;--info:#177a3c}
+  *{box-sizing:border-box}
+  body{margin:0;font-family:Segoe UI,Arial,sans-serif;background:var(--bg);color:var(--ink)}
+  header{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;padding:18px 28px}
+  header h1{margin:0;font-size:1.5rem}
+  .links a{color:var(--departure);text-decoration:none;font-weight:600;margin-left:16px}
+  .links a:hover{text-decoration:underline}
+  main{max-width:900px;margin:0 auto;padding:0 20px 40px}
+  .panel{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px;margin-bottom:18px}
+  .viewas{display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-size:.9rem;color:var(--muted)}
+  .viewas select{width:auto;padding:7px 10px}
+  .filters{display:flex;gap:8px;flex-wrap:wrap}
+  .filters button{border:1px solid var(--line);background:#fff;padding:8px 14px;border-radius:999px;cursor:pointer;font-weight:600;color:var(--ink)}
+  .filters button.active{background:var(--ink);color:#fff;border-color:var(--ink)}
+  form{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  form .full{grid-column:1/-1}
+  label{font-size:.85rem;font-weight:600;display:block;margin-bottom:4px}
+  input,select,textarea{width:100%;padding:10px;border:1px solid var(--line);border-radius:8px;font:inherit}
+  textarea{min-height:70px;resize:vertical}
+  .post{background:var(--delay);color:#fff;border:0;padding:11px 18px;border-radius:8px;font-weight:700;cursor:pointer}
+  .item{display:flex;gap:14px;border-left:5px solid var(--c);padding:12px 14px;border-radius:8px;background:#fafbfd;margin-top:10px}
+  .item .tag{font-size:.78rem;font-weight:700;color:#fff;background:var(--c);padding:3px 10px;border-radius:999px;height:fit-content;white-space:nowrap}
+  .item h3{margin:0 0 4px;font-size:1rem}
+  .item p{margin:0;color:var(--muted)}
+  .item small{color:var(--muted)}
+  .del{margin-left:auto;background:none;border:0;color:var(--muted);cursor:pointer;font-size:1.1rem}
+  .empty{color:var(--muted);text-align:center;padding:24px}
+  .hidden{display:none}
+  @media(max-width:600px){form{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<header>
+  <h1>🔔 Bus Notifications</h1>
+  <div class="links">
+    <a href="total-dashboard.html">Dashboard</a>
+    <a href="index.html">Home</a>
+  </div>
+</header>
+
+<main>
+  <!-- Demo role switcher (remove later when real logins set the role) -->
+  <section class="panel viewas">
+    <label for="roleSelect" style="margin:0">View as:</label>
+    <select id="roleSelect">
+      <option value="student">Student</option>
+      <option value="driver">Driver</option>
+      <option value="admin">Admin</option>
+    </select>
+    <span>Drivers and admins can post and delete notifications.</span>
+  </section>
+
+  <!-- Posting form: shown only to admin / driver -->
+  <section class="panel hidden" id="postPanel">
+    <form id="noteForm">
+      <div><label for="busNo">Bus number</label><input id="busNo" placeholder="e.g. Bus 12" required></div>
+      <div><label for="type">Type</label>
+        <select id="type">
+          <option value="arrival">Arrival</option>
+          <option value="departure">Departure</option>
+          <option value="delay">Delay</option>
+          <option value="info">General</option>
+        </select></div>
+      <div class="full"><label for="message">Message</label>
+        <textarea id="message" placeholder="Bus 12 will reach college at 8:40 AM" required></textarea></div>
+      <div class="full"><button class="post" type="submit">Send notification</button></div>
+    </form>
+  </section>
+
+  <section class="panel">
+    <div class="filters" id="filters">
+      <button data-f="all" class="active">All</button>
+      <button data-f="arrival">Arrival</button>
+      <button data-f="departure">Departure</button>
+      <button data-f="delay">Delay</button>
+      <button data-f="info">General</button>
+    </div>
+    <div id="list"></div>
+  </section>
+</main>
+
+<script>
+  const KEY = "busNotifications";
+  const COLORS = {arrival:"var(--arrival)",departure:"var(--departure)",delay:"var(--delay)",info:"var(--info)"};
+  const LABELS = {arrival:"Arrival",departure:"Departure",delay:"Delay",info:"General"};
+  let filter = "all";
+
+  // ---------- storage ----------
+  function load(){
+    try { return JSON.parse(localStorage.getItem(KEY)) || []; }
+    catch(e){ return []; }
+  }
+  function save(list){
+    try { localStorage.setItem(KEY, JSON.stringify(list)); } catch(e){}
+  }
+
+  // ---------- role ----------
+  function getRole(){
+    try { return localStorage.getItem("role") || "student"; }
+    catch(e){ return "student"; }
+  }
+  function canPost(){
+    const r = getRole();
+    return r === "admin" || r === "driver";
+  }
+
+  function applyRole(){
+    document.getElementById("roleSelect").value = getRole();
+    document.getElementById("postPanel").classList.toggle("hidden", !canPost());
+    render();
+  }
+
+  document.getElementById("roleSelect").addEventListener("change", function(e){
+    try { localStorage.setItem("role", e.target.value); } catch(err){}
+    applyRole();
+  });
+
+  // ---------- render ----------
+  function render(){
+    const items = load().filter(n => filter === "all" || n.type === filter);
+    const box = document.getElementById("list");
+    const editable = canPost();
+
+    if (!items.length){
+      box.innerHTML = '<div class="empty">No notifications yet.</div>';
+      return;
+    }
+
+    box.innerHTML = "";
+    items.forEach(n => {
+      const el = document.createElement("div");
+      el.className = "item";
+      el.style.setProperty("--c", COLORS[n.type]);
+      el.innerHTML =
+        '<span class="tag"></span>' +
+        '<div><h3></h3><p></p><small></small></div>' +
+        (editable ? '<button class="del" title="Delete" aria-label="Delete notification">✕</button>' : "");
+
+      el.querySelector(".tag").textContent = LABELS[n.type];
+      el.querySelector("h3").textContent = n.bus;
+      el.querySelector("p").textContent = n.message;
+      el.querySelector("small").textContent = new Date(n.time).toLocaleString();
+
+      if (editable){
+        el.querySelector(".del").onclick = function(){
+          save(load().filter(x => x.id !== n.id));
+          render();
+        };
+      }
+      box.appendChild(el);
+    });
+  }
+
+  // ---------- events ----------
+  document.getElementById("filters").addEventListener("click", function(e){
+    if (e.target.dataset.f){
+      filter = e.target.dataset.f;
+      document.querySelectorAll("#filters button").forEach(b => b.classList.toggle("active", b === e.target));
+      render();
+    }
+  });
+
+  document.getElementById("noteForm").addEventListener("submit", function(e){
+    e.preventDefault();
+    const list = load();
+    list.unshift({
+      id: Date.now(),
+      bus: document.getElementById("busNo").value.trim(),
+      type: document.getElementById("type").value,
+      message: document.getElementById("message").value.trim(),
+      time: new Date().toISOString()
+    });
+    save(list);
+    e.target.reset();
+    render();
+  });
+
+  // updates instantly if another tab posts something
+  window.addEventListener("storage", function(e){
+    if (e.key === KEY || e.key === "role") applyRole();
+  });
+
+  applyRole();
+</script>
+</body>
+</html>

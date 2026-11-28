@@ -1,0 +1,91 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Driver Login</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: Arial, sans-serif;
+      background: linear-gradient(135deg, #102a43, #087e8b);
+      min-height: 100vh;
+      display: grid;
+      place-items: center;
+      padding: 20px;
+    }
+    .box {
+      background: white;
+      width: 100%;
+      max-width: 400px;
+      padding: 30px;
+      border-radius: 15px;
+      box-shadow: 0 10px 30px #0003;
+    }
+    h1 { text-align: center; color: #102a43; }
+    p { text-align: center; color: #64748b; }
+    label { display: block; margin: 18px 0 7px; }
+    input {
+      width: 100%;
+      padding: 12px;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      font-size: 16px;
+    }
+    button {
+      width: 100%;
+      margin-top: 22px;
+      padding: 13px;
+      border: 0;
+      border-radius: 8px;
+      color: white;
+      background: #087e8b;
+      font-size: 16px;
+      cursor: pointer;
+    }
+    .back { display: block; text-align: center; margin-top: 20px; }
+    #message { color: #c62828; }
+  </style>
+</head>
+<body>
+  <main class="box">
+    <h1>🚌 Driver Login</h1>
+    <p>College Bus Tracking System</p>
+
+    <form id="driverForm">
+      <label for="driverId">Driver ID</label>
+      <input id="driverId" required autocomplete="username"
+             placeholder="Enter driver ID">
+
+      <label for="password">Password</label>
+      <input id="password" type="password" required
+             autocomplete="current-password"
+             placeholder="Enter password">
+
+      <button type="submit">Login as Driver</button>
+      <p id="message" role="alert"></p>
+    </form>
+
+    <a class="back" href="index.html">← Back to Home</a>
+  </main>
+
+  <script>
+    document.getElementById("driverForm").addEventListener("submit", function(e) {
+      e.preventDefault();
+
+      const id = document.getElementById("driverId").value.trim();
+      const password = document.getElementById("password").value;
+
+      // Demo credentials only.
+      if (id === "driver01" && password === "drive123") {
+        sessionStorage.setItem("driverLoggedIn", "true");
+  window.location.href = "route-management.html";    } else {
+        document.getElementById("message").textContent =
+          "Invalid Driver ID or password.";
+      }
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Attendance Tracking - College Bus Tracking System</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: Arial, sans-serif;
+      background: #eef5ff;
+      color: #24344d;
+    }
+
+    header {
+      background: #1769aa;
+      color: white;
+      padding: 22px;
+      text-align: center;
+    }
+
+    .container {
+      max-width: 900px;
+      margin: 28px auto;
+      padding: 0 20px;
+    }
+
+    .card {
+      background: white;
+      padding: 24px;
+      border-radius: 14px;
+      box-shadow: 0 4px 15px #d6e1ef;
+      margin-bottom: 24px;
+    }
+
+    .card h2 {
+      color: #1769aa;
+      margin-bottom: 14px;
+    }
+
+    label { display: block; margin-top: 10px; }
+
+    input {
+      width: 100%;
+      padding: 11px;
+      margin: 6px 0;
+      border: 1px solid #cbd5e1;
+      border-radius: 7px;
+    }
+
+    button {
+      background: #1769aa;
+      color: white;
+      border: none;
+      padding: 11px 16px;
+      border-radius: 7px;
+      cursor: pointer;
+      margin-top: 10px;
+    }
+
+    button:hover { background: #104c80; }
+
+    .red { background: #c0392b; }
+    .red:hover { background: #a02e22; }
+
+    .status {
+      background: #e5f8ed;
+      color: #167647;
+      padding: 12px;
+      border-radius: 7px;
+      margin-top: 14px;
+    }
+
+    .hidden { display: none; }
+
+    .table-wrap { overflow-x: auto; }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+    }
+
+    th, td {
+      padding: 10px;
+      text-align: left;
+      border-bottom: 1px solid #e2e8f0;
+    }
+
+    th { background: #e2efff; }
+
+    a { color: #1769aa; }
+  </style>
+</head>
+<body>
+
+  <header>
+    <h1>Student Attendance Tracking</h1>
+    <p>Attendance is marked automatically</p>
+  </header>
+
+  <main class="container">
+
+    <!-- Step 1: first time only -->
+    <section class="card" id="registerCard">
+      <h2>Student Details</h2>
+      <p>Enter your details once. After that, attendance is marked automatically every time you open this page.</p>
+
+      <label for="nameInput">Student Name</label>
+      <input id="nameInput" type="text" placeholder="Enter your name">
+
+      <label for="regInput">Register Number</label>
+      <input id="regInput" type="text" placeholder="Enter register number">
+
+      <button id="saveStudentBtn">Save and Mark Attendance</button>
+    </section>
+
+    <!-- Step 2: after details are saved -->
+    <section class="card hidden" id="studentCard">
+      <h2>Today's Attendance</h2>
+      <p><strong>Name:</strong> <span id="studentName"></span></p>
+      <p><strong>Register No:</strong> <span id="studentReg"></span></p>
+      <div class="status" id="attendanceStatus"></div>
+      <button class="red" id="changeStudentBtn">Change Student</button>
+    </section>
+
+    <!-- Attendance records -->
+    <section class="card">
+      <h2>Attendance Records</h2>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Date</th>
+              <th>Time</th>
+              <th>Register No</th>
+              <th>Name</th>
+            </tr>
+          </thead>
+          <tbody id="recordsBody"></tbody>
+        </table>
+      </div>
+      <p id="emptyMsg">No attendance records yet.</p>
+    </section>
+
+    <p><a href="index.html">&larr; Back to Home</a></p>
+  </main>
+
+  <script>
+    function getRecords() {
+      return JSON.parse(localStorage.getItem("studentAttendance") || "[]");
+    }
+
+    function saveRecords(records) {
+      localStorage.setItem("studentAttendance", JSON.stringify(records));
+    }
+
+    function getStudent() {
+      return JSON.parse(localStorage.getItem("currentStudent") || "null");
+    }
+
+    function todayDate() {
+      return new Date().toLocaleDateString();
+    }
+
+    // Mark attendance automatically (only once per day)
+    function autoMarkAttendance(student) {
+      const records = getRecords();
+      const today = todayDate();
+
+      const alreadyMarked = records.some(function (r) {
+        return r.regNo === student.regNo && r.date === today;
+      });
+
+      const status = document.getElementById("attendanceStatus");
+
+      if (alreadyMarked) {
+        status.textContent = "Attendance already marked for today (" + today + ").";
+      } else {
+        const time = new Date().toLocaleTimeString();
+        records.push({
+          regNo: student.regNo,
+          name: student.name,
+          date: today,
+          time: time
+        });
+        saveRecords(records);
+        status.textContent = "Present. Attendance marked automatically on " + today + " at " + time + ".";
+      }
+    }
+
+    // Show the records table
+    function showRecords() {
+      const records = getRecords().slice().reverse();
+      const body = document.getElementById("recordsBody");
+      body.innerHTML = "";
+
+      records.forEach(function (r) {
+        const row = document.createElement("tr");
+        [r.date, r.time, r.regNo, r.name].forEach(function (value) {
+          const cell = document.createElement("td");
+          cell.textContent = value;
+          row.appendChild(cell);
+        });
+        body.appendChild(row);
+      });
+
+      document.getElementById("emptyMsg").style.display = records.length ? "none" : "block";
+    }
+
+    // Show the right card
+    function showStudent(student) {
+      document.getElementById("registerCard").classList.add("hidden");
+      document.getElementById("studentCard").classList.remove("hidden");
+      document.getElementById("studentName").textContent = student.name;
+      document.getElementById("studentReg").textContent = student.regNo;
+      autoMarkAttendance(student);
+      showRecords();
+    }
+
+    document.getElementById("saveStudentBtn").addEventListener("click", function () {
+      const name = document.getElementById("nameInput").value.trim();
+      const regNo = document.getElementById("regInput").value.trim();
+
+      if (!name || !regNo) {
+        alert("Please enter your name and register number.");
+        return;
+      }
+
+      const student = { name: name, regNo: regNo };
+      localStorage.setItem("currentStudent", JSON.stringify(student));
+      showStudent(student);
+    });
+
+    document.getElementById("changeStudentBtn").addEventListener("click", function () {
+      localStorage.removeItem("currentStudent");
+      document.getElementById("studentCard").classList.add("hidden");
+      document.getElementById("registerCard").classList.remove("hidden");
+    });
+
+    // Runs when the page opens
+    const savedStudent = getStudent();
+    if (savedStudent) {
+      showStudent(savedStudent);
+    } else {
+      showRecords();
+    }
+  </script>
+
+</body>
+</html>

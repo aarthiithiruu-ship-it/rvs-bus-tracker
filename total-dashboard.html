@@ -1,0 +1,337 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>BusTrack - Unified Dashboard</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body { font-family: "Segoe UI", Arial, sans-serif; background: #eef5ff; color: #24344d; }
+    header { background: #1769aa; color: white; padding: 25px; text-align: center; }
+    header h1 { margin-bottom: 8px; }
+    nav { background: white; padding: 15px; display: flex; justify-content: center; flex-wrap: wrap; gap: 12px; box-shadow: 0 2px 8px #ccd5e0; position: sticky; top: 0; z-index: 1000; }
+    nav a { text-decoration: none; color: #1769aa; font-weight: bold; padding: 10px 15px; }
+    nav a:hover { background: #e2efff; border-radius: 8px; }
+    .container { max-width: 1200px; margin: 30px auto; padding: 20px; }
+    .welcome { text-align: center; margin-bottom: 30px; }
+    .welcome p { margin-top: 10px; color: #63748b; }
+    .dashboard-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 22px; }
+    .card { background: white; padding: 25px; border-radius: 15px; box-shadow: 0 4px 15px #d6e1ef; scroll-margin-top: 80px; }
+    .card.full { grid-column: 1 / -1; }
+    .card h2 { color: #1769aa; margin-bottom: 18px; }
+    .card h3 { color: #24344d; margin: 26px 0 14px; font-size: 18px; }
+    .card p { margin: 12px 0; line-height: 1.6; }
+    label { display: block; font-weight: 600; font-size: 14px; margin-top: 10px; }
+    .card input, .card select { width: 100%; padding: 11px; margin: 6px 0; border: 1px solid #cbd5e1; border-radius: 7px; font-size: 15px; }
+    .card input:focus, .card select:focus { outline: 2px solid #93c5fd; border-color: #1769aa; }
+    button { background: #1769aa; color: white; border: none; padding: 11px 16px; border-radius: 7px; cursor: pointer; margin-top: 10px; font-size: 15px; font-weight: 600; }
+    button:hover { background: #104c80; }
+    button.green { background: #159777; }
+    button.green:hover { background: #10785f; }
+    .link-btn { display: inline-block; margin-top: 10px; margin-left: 8px; padding: 11px 16px; border-radius: 7px; background: #e2efff; color: #1769aa; text-decoration: none; font-weight: 600; font-size: 15px; }
+    .link-btn:hover { background: #cfe3fb; }
+    .status { background: #e5f8ed; color: #167647; padding: 10px; border-radius: 7px; }
+    .message { color: #167647; font-weight: 600; min-height: 22px; }
+
+    .student-layout { display: grid; grid-template-columns: 320px 1fr; gap: 20px; margin-top: 22px; }
+    .student-layout h3 { margin-top: 0; }
+    .stops { list-style: none; border-left: 3px solid #bfdbfe; margin-left: 8px; }
+    .stops li { position: relative; padding: 8px 0 8px 20px; font-size: 14px; display: flex; justify-content: space-between; gap: 8px; }
+    .stops li::before { content: ""; position: absolute; left: -9px; top: 12px; width: 13px; height: 13px; border-radius: 50%; background: #fff; border: 3px solid #93c5fd; }
+    .stops li.done { color: #94a3b8; }
+    .stops li.done::before { background: #93c5fd; }
+    .stops li.next { font-weight: 700; color: #1e3a8a; }
+    .stops li.next::before { border-color: #2563eb; background: #2563eb; }
+    .stops em { font-style: normal; font-size: 12px; font-weight: 600; color: #b91c1c; white-space: nowrap; }
+    .stops em.ok { color: #167647; }
+    #map { height: 440px; border-radius: 10px; }
+    .map-status { font-size: 14px; color: #334155; }
+    .map-status b { color: #2563eb; }
+
+    .stats, .actions { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
+    .actions { grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); }
+    .stat { background: #f3f8ff; border-radius: 12px; padding: 20px; }
+    .stat strong { display: block; font-size: 32px; color: #0a7f8a; }
+    .stat span { color: #63748b; font-size: 14px; }
+    .action-card { display: block; background: #f3f8ff; border: 1px solid #dbeafe; border-radius: 12px; padding: 20px; text-decoration: none; color: #24344d; cursor: pointer; transition: transform 0.15s, box-shadow 0.15s; }
+    .action-card:hover { transform: translateY(-3px); box-shadow: 0 8px 20px #d6e1ef; background: #fff; }
+    .action-card:focus-visible { outline: 3px solid #93c5fd; }
+    .action-card h4 { font-size: 17px; margin-bottom: 8px; color: #1769aa; }
+    .action-card p { font-size: 14px; color: #63748b; margin: 0; line-height: 1.5; }
+    .form-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+
+    table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 14px; }
+    th, td { text-align: left; padding: 10px; border-bottom: 1px solid #e2e8f0; }
+    th { color: #63748b; font-weight: 600; }
+    td button { margin: 0; padding: 6px 10px; font-size: 13px; background: #b91c1c; }
+
+    footer { text-align: center; background: #1769aa; color: white; padding: 20px; margin-top: 35px; }
+
+    @media (max-width: 900px) {
+      .dashboard-grid, .student-layout, .form-grid { grid-template-columns: 1fr; }
+      #map { height: 340px; }
+      .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+    @media (max-width: 560px) { .stats { grid-template-columns: 1fr; } }
+  </style>
+</head>
+
+<body>
+
+  <header>
+    <h1>🚌 BusTrack</h1>
+    <p>College Bus Management System</p>
+  </header>
+
+  <nav>
+    <a href="index.html">Home</a>
+    <a href="#student">Student Dashboard</a>
+    <a href="#driver">Driver Dashboard</a>
+    <a href="#admin">Admin Dashboard</a>
+  </nav>
+
+  <main class="container" id="top">
+
+    <div class="welcome">
+      <h2>Welcome to BusTrack Dashboard</h2>
+      <p>Manage students, college buses and drivers in one place.</p>
+    </div>
+
+    <div class="dashboard-grid">
+
+      <!-- ================= STUDENT DASHBOARD ================= -->
+      <section class="card full" id="student">
+        <h2>🎓 Student Dashboard</h2>
+
+        <p><strong>Bus Number:</strong> <span id="busNumber">Not assigned</span></p>
+        <p><strong>Route:</strong> <span id="route">Not assigned</span></p>
+        <p><strong>Driver:</strong> <span id="driverName">Not available</span></p>
+
+        <p><strong>Bus Status:</strong></p>
+        <p class="status" id="studentStatus">Waiting for update</p>
+
+        <button onclick="renderStudent()">Refresh status</button>
+        <a class="link-btn" href="#driver">Go to driver dashboard</a>
+
+        <div class="student-layout">
+          <div>
+            <h3>Route stops</h3>
+            <ul class="stops" id="stops"></ul>
+          </div>
+          <div>
+            <p class="map-status" id="mapStatus">Waiting for the driver to share a live location.</p>
+            <div id="map"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= DRIVER DASHBOARD ================= -->
+      <section class="card" id="driver">
+        <h2>🚌 Driver Dashboard</h2>
+
+        <label for="dBus">Bus</label>
+        <select id="dBus"></select>
+
+        <label for="dStatus">Bus status</label>
+        <select id="dStatus">
+          <option>On time</option>
+          <option>Delayed</option>
+          <option>Breakdown</option>
+          <option>Trip completed</option>
+        </select>
+
+        <button onclick="sendUpdate()">Send status update</button>
+        <button class="green" onclick="toggleLocation()" id="locBtn">Start sharing location</button>
+        <a class="link-btn" href="route-management.html">Open route controls</a>
+        <p class="message" id="driverMsg"></p>
+      </section>
+
+      <!-- ================= ADMIN: ADD BUS ================= -->
+      <section class="card" id="admin">
+        <h2>🛠️ Admin Dashboard</h2>
+
+        <div class="form-grid">
+          <div><label for="aBus">Bus number</label><input id="aBus" placeholder="e.g. TN-38-1021"></div>
+          <div><label for="aRoute">Route</label><input id="aRoute" placeholder="e.g. Sulur - Gandhipuram"></div>
+          <div><label for="aDriver">Driver</label><input id="aDriver" placeholder="Driver name"></div>
+        </div>
+        <button onclick="addBus()">Add bus</button>
+        <p class="message" id="adminMsg"></p>
+      </section>
+
+      <!-- ================= ADMIN: OVERVIEW ================= -->
+      <section class="card full" id="overview">
+        <h2>📊 Admin Overview</h2>
+        <div class="stats">
+          <div class="stat"><strong id="sBuses">0</strong><span>Buses</span></div>
+          <div class="stat"><strong id="sDrivers">0</strong><span>Drivers</span></div>
+          <div class="stat"><strong id="sRoutes">0</strong><span>Routes</span></div>
+          <div class="stat"><strong id="sDelayed">0</strong><span>Buses with issues</span></div>
+        </div>
+
+        <h3>Quick actions</h3>
+        <div class="actions">
+          <a class="action-card" href="#admin"><h4>Add a bus</h4><p>Assign a bus, route and driver.</p></a>
+          <a class="action-card" href="#driver"><h4>Driver updates</h4><p>Check or send a status update.</p></a>
+          <a class="action-card" href="#student"><h4>Live map</h4><p>See where the bus is now.</p></a>
+          <a class="action-card" href="bus-notifications.html"><h4>Bus Notifications</h4><p>Post arrival, departure and delay updates.</p></a>
+          <a class="action-card" role="button" tabindex="0" onclick="resetAll()"><h4>Reset data</h4><p>Clear all buses and updates.</p></a>
+        </div>
+
+        <h3>All buses</h3>
+        <table>
+          <thead><tr><th>Bus</th><th>Route</th><th>Driver</th><th>Status</th><th></th></tr></thead>
+          <tbody id="busTable"></tbody>
+        </table>
+      </section>
+
+    </div>
+  </main>
+
+  <footer>© BusTrack - College Bus Management System</footer>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script>
+    const KEY = "bustrack_buses";
+
+    // Exact route (same stops as the route page)
+    const STOPS = [
+      "RVS College of Arts and Science, Sulur",
+      "Ravathur Pirivu",
+      "Pappampatti Pirivu",
+      "Ondipudur",
+      "Singanallur",
+      "Hope College",
+      "Peelamedu",
+      "Gandhipuram, Coimbatore"
+    ];
+
+    // Same storage key the route page uses, so both pages stay in sync
+    const ROUTE_KEY = "busRouteProgress";
+    const routeState = () => {
+      try {
+        const s = JSON.parse(localStorage.getItem(ROUTE_KEY));
+        if (s && typeof s.index === "number") return s;
+      } catch (e) {}
+      return { index: 0, moving: false, time: "" };
+    };
+
+    const load = () => { try { return JSON.parse(localStorage.getItem(KEY)) || []; } catch (e) { return []; } };
+    const save = (list) => localStorage.setItem(KEY, JSON.stringify(list));
+
+    /* ---------- Map ---------- */
+    let map, marker;
+    function initMap() {
+      if (typeof L === "undefined") { document.getElementById("map").textContent = "Map could not load. Check your internet connection."; return; }
+      map = L.map("map").setView([11.0168, 76.9558], 11);
+      L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { attribution: "© OpenStreetMap contributors" }).addTo(map);
+    }
+
+    /* ---------- Student ---------- */
+    function renderStudent() {
+      const b = load()[0];
+      document.getElementById("busNumber").textContent = b ? b.number : "Not assigned";
+      document.getElementById("route").textContent = b ? b.route : "Not assigned";
+      document.getElementById("driverName").textContent = b ? b.driver : "Not available";
+      document.getElementById("studentStatus").textContent = b && b.status ? b.status : "Waiting for update";
+
+      const r = routeState();
+      const last = STOPS.length - 1;
+      const upto = r.moving ? r.index + 1 : r.index;   // stops before this number are finished
+      document.getElementById("stops").innerHTML = STOPS.map((s, i) => {
+        const cls = i < upto ? "done" : i === upto ? "next" : "";
+        let tag = "";
+        if (i === upto) {
+          if (b && b.status === "Delayed") tag = "<em>Delayed</em>";
+          else if (r.moving) tag = "<em class='ok'>Next stop</em>";
+          else if (r.index >= last) tag = "<em class='ok'>Trip completed</em>";
+          else tag = "<em class='ok'>Bus is here</em>";
+        }
+        return `<li class="${cls}"><span>${s}</span>${tag}</li>`;
+      }).join("");
+
+      const ms = document.getElementById("mapStatus");
+      if (b && b.lat && map) {
+        const pos = [b.lat, b.lng];
+        if (!marker) marker = L.marker(pos).addTo(map); else marker.setLatLng(pos);
+        map.setView(pos, 15);
+        ms.innerHTML = `Bus <b>${b.number}</b> is live on the map.`;
+      } else {
+        ms.textContent = "Waiting for the driver to share a live location.";
+      }
+    }
+
+    /* ---------- Driver ---------- */
+    function renderDriver() {
+      const list = load(), sel = document.getElementById("dBus"), cur = sel.value;
+      sel.innerHTML = list.length
+        ? list.map(b => `<option value="${b.number}">${b.number} - ${b.route}</option>`).join("")
+        : "<option value=''>No buses yet. Ask admin to add one.</option>";
+      if (cur) sel.value = cur;
+    }
+    function sendUpdate() {
+      const list = load(), msg = document.getElementById("driverMsg");
+      const b = list.find(x => x.number === document.getElementById("dBus").value);
+      if (!b) { msg.style.color = "#b91c1c"; msg.textContent = "Add a bus in the admin dashboard first."; return; }
+      b.status = document.getElementById("dStatus").value;
+      save(list);
+      msg.style.color = "#167647"; msg.textContent = "Status sent: " + b.status;
+      refreshAll();
+    }
+    let watchId = null;
+    function toggleLocation() {
+      const btn = document.getElementById("locBtn"), msg = document.getElementById("driverMsg");
+      if (watchId !== null) {
+        navigator.geolocation.clearWatch(watchId); watchId = null;
+        btn.textContent = "Start sharing location"; msg.textContent = "Location sharing stopped."; return;
+      }
+      if (!navigator.geolocation) { msg.style.color = "#b91c1c"; msg.textContent = "This browser can't share location."; return; }
+      watchId = navigator.geolocation.watchPosition(pos => {
+        const list = load(), b = list.find(x => x.number === document.getElementById("dBus").value);
+        if (!b) return;
+        b.lat = pos.coords.latitude; b.lng = pos.coords.longitude;
+        save(list); renderStudent();
+      }, () => { msg.style.color = "#b91c1c"; msg.textContent = "Allow location access to share the bus position."; });
+      btn.textContent = "Stop sharing location"; msg.style.color = "#167647"; msg.textContent = "Sharing live location.";
+    }
+
+    /* ---------- Admin ---------- */
+    function addBus() {
+      const number = document.getElementById("aBus").value.trim();
+      const route = document.getElementById("aRoute").value.trim();
+      const driver = document.getElementById("aDriver").value.trim();
+      const msg = document.getElementById("adminMsg");
+      if (!number || !route || !driver) { msg.style.color = "#b91c1c"; msg.textContent = "Fill in bus number, route and driver."; return; }
+      const list = load();
+      if (list.some(b => b.number === number)) { msg.style.color = "#b91c1c"; msg.textContent = "That bus number already exists."; return; }
+      list.push({ number, route, driver, status: "Waiting for update" });
+      save(list);
+      ["aBus", "aRoute", "aDriver"].forEach(id => document.getElementById(id).value = "");
+      msg.style.color = "#167647"; msg.textContent = "Bus " + number + " added.";
+      refreshAll();
+    }
+    function removeBus(number) { save(load().filter(b => b.number !== number)); refreshAll(); }
+    function resetAll() { if (confirm("Delete all buses and updates?")) { localStorage.removeItem(KEY); refreshAll(); } }
+
+    function renderAdmin() {
+      const list = load();
+      document.getElementById("sBuses").textContent = list.length;
+      document.getElementById("sDrivers").textContent = new Set(list.map(b => b.driver)).size;
+      document.getElementById("sRoutes").textContent = new Set(list.map(b => b.route)).size;
+      document.getElementById("sDelayed").textContent = list.filter(b => b.status === "Delayed" || b.status === "Breakdown").length;
+      document.getElementById("busTable").innerHTML = list.length
+        ? list.map(b => `<tr><td>${b.number}</td><td>${b.route}</td><td>${b.driver}</td><td>${b.status}</td><td><button onclick="removeBus('${b.number}')">Remove</button></td></tr>`).join("")
+        : "<tr><td colspan='5'>No buses yet. Add one above.</td></tr>";
+    }
+
+    function refreshAll() { renderStudent(); renderDriver(); renderAdmin(); }
+
+    initMap();
+    refreshAll();
+    window.addEventListener("storage", refreshAll);
+    setInterval(renderStudent, 3000);   // keeps the stop list in step with the route page
+  </script>
+</body>
+</html>

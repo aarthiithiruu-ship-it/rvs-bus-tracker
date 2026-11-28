@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Student Dashboard | College Bus Tracking</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', Arial, sans-serif; }
+    body { min-height: 100vh; background: linear-gradient(to bottom, #dbeafe, #ffffff); color: #1e293b; }
+
+    .topbar {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 16px 24px; background: #1e3a8a; color: #fff;
+    }
+    .topbar h1 { font-size: 20px; }
+    .topbar a { color: #fff; font-size: 14px; }
+
+    .wrap { max-width: 1100px; margin: 0 auto; padding: 24px 20px 40px; }
+    .welcome { font-size: 22px; color: #1e3a8a; margin-bottom: 4px; }
+    .sub { color: #64748b; font-size: 14px; margin-bottom: 20px; }
+
+    .layout { display: grid; grid-template-columns: 340px 1fr; gap: 20px; }
+    .panel { background: #fff; border: 1px solid #dbeafe; border-radius: 14px; padding: 20px; }
+    .panel h2 { font-size: 16px; color: #1e3a8a; margin-bottom: 12px; }
+
+    .info { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 18px; }
+    .info div { background: #eff6ff; border-radius: 8px; padding: 10px; }
+    .info small { display: block; color: #64748b; font-size: 12px; }
+    .info strong { font-size: 15px; }
+
+    .stops { list-style: none; border-left: 3px solid #bfdbfe; margin-left: 8px; }
+    .stops li { position: relative; padding: 8px 0 8px 20px; font-size: 14px; display: flex; justify-content: space-between; gap: 8px; }
+    .stops li::before {
+      content: ""; position: absolute; left: -9px; top: 12px; width: 13px; height: 13px;
+      border-radius: 50%; background: #fff; border: 3px solid #93c5fd;
+    }
+    .stops li.done { color: #94a3b8; }
+    .stops li.done::before { background: #93c5fd; }
+    .stops li.next { font-weight: 700; color: #1e3a8a; }
+    .stops li.next::before { border-color: #2563eb; background: #2563eb; }
+    .stops em { font-style: normal; font-size: 12px; font-weight: 600; color: #b91c1c; white-space: nowrap; }
+
+    #map { height: 440px; border-radius: 10px; }
+    .status { margin-top: 12px; font-size: 14px; color: #334155; }
+    .status b { color: #2563eb; }
+
+    @media (max-width: 800px) { .layout { grid-template-columns: 1fr; } #map { height: 340px; } }
+  </style>
+</head>
+<body>
+  <div class="topbar">
+    <h1>🚌 BusTrack</h1>
+    <a href="student-login.html" id="logout">Log out</a>
+  </div>
+
+  <div class="wrap">
+    <h2 class="welcome">Welcome, <span id="sid">Student</span></h2>
+    <p class="sub">Your bus route and live location.</p>
+
+    <div class="layout">
+      <section class="panel">
+        <h2>Your route</h2>
+        <div class="info">
+          <div><small>Bus</small><strong>Bus 12</strong></div>
+          <div><small>Route</small><strong>Sulur to Gandhipuram</strong></div>
+          <div><small>Driver</small><strong>Mr. Kumar</strong></div>
+          <div><small>Next stop</small><strong id="nextStop">-</strong></div>
+        </div>
+        <ul class="stops" id="stopList"></ul>
+      </section>
+
+      <section class="panel">
+        <h2>Live location</h2>
+        <div id="map"></div>
+        <p class="status" id="status">Locating bus...</p>
+      </section>
+    </div>
+  </div>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script>
+    // Student name from login (falls back to "Student")
+    document.getElementById("sid").textContent = sessionStorage.getItem("studentId") || "Student";
+    document.getElementById("logout").addEventListener("click", function () {
+      sessionStorage.removeItem("studentId");
+    });
+
+    // ---- Route (coordinates are approximate; adjust if a pin looks off) ----
+    const stops = [
+      { name: "RVS College of Arts and Science, Sulur", lat: 11.0230, lng: 77.1290 },
+      { name: "Ravathur Pirivu",         lat: 11.0200, lng: 77.1150 },
+      { name: "Pappampatti Pirivu",      lat: 11.0130, lng: 77.0950 },
+      { name: "Ondipudur",               lat: 11.0010, lng: 77.0560 },
+      { name: "Singanallur",             lat: 10.9990, lng: 77.0290 },
+      { name: "Hope College",            lat: 11.0245, lng: 77.0170 },
+      { name: "Peelamedu",               lat: 11.0250, lng: 77.0000 },
+      { name: "Gandhipuram, Coimbatore", lat: 11.0183, lng: 76.9663 }
+    ];
+    const LAST = stops.length - 1;
+    const points = stops.map(function (s) { return [s.lat, s.lng]; });
+
+    // ---- Stop list ----
+    const list = document.getElementById("stopList");
+    stops.forEach(function (s, i) {
+      const li = document.createElement("li");
+      li.id = "stop" + i;
+      li.innerHTML = "<span>" + (i + 1) + ". " + s.name + "</span><em></em>";
+      list.appendChild(li);
+    });
+
+    // ---- Map ----
+    const map = L.map("map");
+L.tileLayer("https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png", {
+  maxZoom: 19,
+  attribution: "&copy; OpenStreetMap contributors &copy; CARTO"
+}).addTo(map);
+    L.polyline(points, { color: "#2563eb", weight: 5, opacity: 0.7 }).addTo(map);
+    stops.forEach(function (s, i) {
+      L.circleMarker([s.lat, s.lng], { radius: 6, color: "#1e3a8a", fillColor: "#fff", fillOpacity: 1 })
+        .addTo(map).bindTooltip((i + 1) + ". " + s.name);
+    });
+    map.fitBounds(points, { padding: [30, 30] });
+
+    const busIcon = L.divIcon({
+      html: '<div style="font-size:30px">🚌</div>',
+      className: "", iconSize: [30, 30], iconAnchor: [15, 15]
+    });
+    const bus = L.marker(points[0], { icon: busIcon }).addTo(map);
+
+    // ---- Read the driver's progress (same key as the route tracker page) ----
+    function getState() {
+      try {
+        const s = JSON.parse(localStorage.getItem("busRouteProgress"));
+        if (s && typeof s.index === "number") { return s; }
+      } catch (e) {}
+      return { index: 0, moving: false, time: "" };
+    }
+
+    function update() {
+      const s = getState();
+      const i = Math.min(s.index, LAST);
+      const a = points[i];
+      const b = points[Math.min(i + 1, LAST)];
+      const f = s.moving ? 0.5 : 0;   // halfway to the next stop while moving
+      bus.setLatLng([a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f]);
+
+      stops.forEach(function (_, k) {
+        const li = document.getElementById("stop" + k);
+        const tag = li.querySelector("em");
+        li.className = k < i ? "done" : "";
+        tag.textContent = "";
+        if (k === i && !s.moving) { li.className = "next"; tag.textContent = "Bus is here"; }
+        if (k === i && s.moving) { li.className = "done"; }
+        if (s.moving && k === i + 1) { li.className = "next"; tag.textContent = "Next stop"; }
+      });
+
+      let text;
+      if (i >= LAST && !s.moving) {
+        text = "Trip completed. Bus reached <b>" + stops[LAST].name + "</b>.";
+        document.getElementById("nextStop").textContent = "-";
+      } else if (s.moving) {
+        text = "Bus is moving from <b>" + stops[i].name + "</b> to <b>" + stops[i + 1].name + "</b>.";
+        document.getElementById("nextStop").textContent = stops[i + 1].name;
+      } else {
+        text = "Bus is at <b>" + stops[i].name + "</b>. Next stop: <b>" + stops[i + 1].name + "</b>.";
+        document.getElementById("nextStop").textContent = stops[i + 1].name;
+      }
+      text += s.time ? " Updated at " + s.time + "." : " Waiting for the driver's first update.";
+      document.getElementById("status").innerHTML = text;
+    }
+
+    window.addEventListener("storage", update);
+    setInterval(update, 3000);
+    update();
+  </script>
+</body>
+</html>
